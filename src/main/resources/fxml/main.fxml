@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.fuelreport.controllers.MainController"
+            prefHeight="600.0" prefWidth="900.0">
+    
+    <top>
+        <VBox spacing="10" 
+              style="-fx-background-color: #f4f4f4; -fx-padding: 15; -fx-border-color: #cccccc; -fx-border-width: 0 0 1 0;">
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                 <Label text="Gerador de Relatórios" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
+                 <Region HBox.hgrow="ALWAYS"/>
+                 <Button text="Carregar Arquivo (CSV/Excel)" onAction="#handleLoadFile"/>
+            </HBox>
+            
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="Período:"/>
+                <DatePicker fx:id="startDatePicker" promptText="Início"/>
+                <Label text="até"/>
+                <DatePicker fx:id="endDatePicker" promptText="Fim"/>
+                
+                <Label text="Combustível:"/>
+                <ComboBox fx:id="fuelComboBox" prefWidth="150" promptText="Selecione"/>
+                
+                <Label text="Frota:"/>
+                <TextField fx:id="fleetFilterField" promptText="Filtro (Opcional)"/>
+            </HBox>
+            
+            <HBox spacing="15" alignment="CENTER_LEFT">
+                <Button text="Gerar Relatório" onAction="#handleGenerateReport" style="-fx-base: #4CAF50; -fx-text-fill: white; -fx-font-weight: bold;"/>
+                <Button text="Limpar Filtros" onAction="#handleClearFilters"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="statusLabel" text="Pronto"/>
+            </HBox>
+        </VBox>
+    </top>
+    
+    <center>
+        <TableView fx:id="recordsTable">
+            <columns>
+                <TableColumn fx:id="colDate" text="Data" prefWidth="120"/>
+                <TableColumn fx:id="colIdentification" text="Identificação" prefWidth="100"/>
+                <TableColumn fx:id="colFleet" text="Frota" prefWidth="80"/>
+                <TableColumn fx:id="colFuel" text="Combustível" prefWidth="150"/>
+                <TableColumn fx:id="colLiters" text="Litros" prefWidth="80"/>
+                <TableColumn fx:id="colKmPrev" text="Km Ant." prefWidth="90"/>
+                <TableColumn fx:id="colKmCurr" text="Km Atual" prefWidth="90"/>
+                <TableColumn fx:id="colDiffKm" text="Km Perc." prefWidth="80"/>
+            </columns>
+        </TableView>
+    </center>
+    
+    <bottom>
+        <VBox style="-fx-background-color: #e8e8e8; -fx-padding: 10;">
+            <HBox spacing="20" alignment="CENTER_LEFT">
+                <Label style="-fx-font-weight: bold;">Resumo do Período:</Label>
+                <Label text="Total Litros:"/>
+                <Label fx:id="totalLitersLabel" text="0,00" style="-fx-font-weight: bold;"/>
+                
+                <Label text="Total Km:"/>
+                <Label fx:id="totalKmLabel" text="0,00" style="-fx-font-weight: bold;"/>
+                
+                <Label text="Média Consumo:"/>
+                <Label fx:id="avgConsumptionLabel" text="0,00 km/L" style="-fx-font-weight: bold;"/>
+            </HBox>
+            <Separator orientation="HORIZONTAL" style="-fx-padding: 5 0 5 0;"/>
+            <HBox spacing="10" alignment="CENTER_RIGHT">
+                <Button text="Exportar Excel" onAction="#handleExportExcel" disable="true" fx:id="btnExportExcel"/>
+                <Button text="Exportar PDF" onAction="#handleExportPdf" disable="true" fx:id="btnExportPdf"/>
+            </HBox>
+        </VBox>
+    </bottom>
+
+</BorderPane>
