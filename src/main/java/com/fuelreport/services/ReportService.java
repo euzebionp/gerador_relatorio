@@ -50,14 +50,33 @@ public class ReportService {
             
             summaryMap.compute(key, (k, v) -> {
                 if (v == null) {
-                    return new com.fuelreport.models.PlateSummary(plate, fleet, r.getFuelType(), r.getLiters(), r.getKmTraveled());
+                    return new com.fuelreport.models.PlateSummary(
+                        plate, 
+                        fleet, 
+                        r.getFuelType(), 
+                        r.getLiters(), 
+                        r.getKmTraveled(),
+                        r.getId(),
+                        r.getOwnerType(),
+                        r.getBrand(),
+                        r.getVehicleType(),
+                        r.getModel(),
+                        r.getDepartment()
+                    );
                 } else {
                     return new com.fuelreport.models.PlateSummary(
                         plate,
                         fleet,
-                        v.getFuelType(), // Assuming fuel is same
+                        v.getFuelType(), 
                         v.getTotalLiters() + r.getLiters(),
-                        v.getTotalKm() + r.getKmTraveled()
+                        v.getTotalKm() + r.getKmTraveled(),
+                        // Keep existing metadata or update if empty? First record wins for now.
+                        v.getId(),
+                        v.getOwnerType(),
+                        v.getBrand(),
+                        v.getVehicleType(),
+                        v.getModel(),
+                        v.getDepartment()
                     );
                 }
             });
@@ -66,6 +85,6 @@ public class ReportService {
         java.util.List<com.fuelreport.models.PlateSummary> plateSummaries = new java.util.ArrayList<>(summaryMap.values());
         plateSummaries.sort(java.util.Comparator.comparing(com.fuelreport.models.PlateSummary::getPlate));
 
-        return new ReportData(filtered, totalLiters, totalKm, avgConsumption, fleetSummary, plateSummaries);
+        return new ReportData(filtered, totalLiters, totalKm, avgConsumption, fleetSummary, plateSummaries, startDate, endDate);
     }
 }

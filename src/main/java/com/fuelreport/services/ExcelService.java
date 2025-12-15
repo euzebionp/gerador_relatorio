@@ -1,19 +1,20 @@
 package com.fuelreport.services;
 
 import com.fuelreport.models.ReportData;
+import com.fuelreport.models.PlateSummary;
 
 import org.apache.poi.ss.usermodel.*;
-
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.ss.util.CellRangeAddress;
 
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-
+import java.time.format.DateTimeFormatter;
 
 public class ExcelService {
 
-
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public void exportReport(ReportData data, File templateFile, File outputFile) throws IOException {
         // Copy template to output first
@@ -23,58 +24,83 @@ public class ExcelService {
              Workbook workbook = new XSSFWorkbook(fis)) {
 
             Sheet sheet = workbook.getSheetAt(0);
-            int rowIndex = getLastNonEmptyRow(sheet) + 2; // Append after last row + gap
+            
+            // Create Styles
+            CellStyle boldStyle = workbook.createCellStyle();
+            Font boldFont = workbook.createFont();
+            boldFont.setBold(true);
+            boldStyle.setFont(boldFont);
+            
+            CellStyle headerStyle = workbook.createCellStyle();
+            headerStyle.cloneStyleFrom(boldStyle);
+            headerStyle.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            headerStyle.setBorderBottom(BorderStyle.THIN);
+            headerStyle.setBorderTop(BorderStyle.THIN);
+            headerStyle.setBorderLeft(BorderStyle.THIN);
+            headerStyle.setBorderRight(BorderStyle.THIN);
+            
+            CellStyle dateHeaderStyle = workbook.createCellStyle();
+            dateHeaderStyle.cloneStyleFrom(boldStyle);
+            dateHeaderStyle.setFillForegroundColor(IndexedColors.LIGHT_GREEN.getIndex()); // Approximation
+            dateHeaderStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
 
-            // Header for new data
-            Row headerRow = sheet.createRow(rowIndex++);
-            createCell(headerRow, 0, "Placa");
-            createCell(headerRow, 1, "Frota");
-            createCell(headerRow, 2, "Combustível");
-            createCell(headerRow, 3, "Total Litros");
-            createCell(headerRow, 4, "Total KM");
-            createCell(headerRow, 5, "Média Km/L");
+            int rowIndex = 0;
 
-            // Data Rows (Aggregated)
-            for (com.fuelreport.models.PlateSummary s : data.getPlateSummaries()) {
-                Row row = sheet.createRow(rowIndex++);
-                createCell(row, 0, s.getPlate());
-                createCell(row, 1, s.getFleet());
-                createCell(row, 2, s.getFuelType());
-                createCell(row, 3, s.getTotalLiters());
-                createCell(row, 4, s.getTotalKm());
-                createCell(row, 5, s.getAverageConsumption());
+            // --- HEADER ---
+            // Line 1: PREFEITURA
+            Row row1 = getOrCreateRow(sheet, rowIndex++);
+            createCell(row1, 0, "PREFEITURA MUNICIPAL DE NOVA PONTE - MG", boldStyle);
+            sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, 9)); // Merge across columns
+
+            // Line 2: SETOR
+            Row row2 = getOrCreateRow(sheet, rowIndex++);
+            createCell(row2, 0, "SETOR DE TRANSPORTES", boldStyle);
+             sheet.addMergedRegion(new CellRangeAddress(1, 1, 0, 9));
+
+            // Line 3: RELATORIO
+            Row row3 = getOrCreateRow(sheet, rowIndex++);
+            createCell(row3, 0, "RELATÓRIO DE CONSUMO DE COMBUSTÍVEL", boldStyle);
+             sheet.addMergedRegion(new CellRangeAddress(2, 2, 0, 9));
+
+            // Line 4: PERIODO
+            Row row4 = getOrCreateRow(sheet, rowIndex++);
+            String startStr = data.getStartDate() != null ? data.getStartDate().format(DATE_FMT) : "__/__/__";
+            String endStr = data.getEndDate() != null ? data.getEndDate().format(DATE_FMT) : "__/__/__";
+            String totalStr = String.format("%.3f lts", data.getTotalLiters());
+            
+            createCell(row4, 0, "PERÍODO : " + startStr + " à " + endStr, boldStyle);
+            createCell(row4, 8, totalStr, boldStyle); // Place total further right
+            // Maybe merge period part?
+            sheet.addMergedRegion(new CellRangeAddress(3, 3, 0, 4));
+
+            rowIndex++; // Gap
+
+            // --- TABLE HEADER ---
+            Row headerRow = getOrCreateRow(sheet, rowIndex++);
+            String[] headers = {"ID", "Tipo", "Placa", "Frota", "Marca", "Tipo", "Modelo", "Combust", "Secretaria", "Volume"};
+            for (int i = 0; i < headers.length; i++) {
+                createCell(headerRow, i, headers[i], headerStyle);
+            }
+
+            // --- DATA ROWS ---
+            for (PlateSummary s : data.getPlateSummaries()) {
+                Row row = getOrCreateRow(sheet, rowIndex++);
+                createCell(row, 0, checkNull(s.getId()));
+                createCell(row, 1, checkNull(s.getOwnerType()));
+                createCell(row, 2, checkNull(s.getPlate()));
+                createCell(row, 3, checkNull(s.getFleet()));
+                createCell(row, 4, checkNull(s.getBrand()));
+                createCell(row, 5, checkNull(s.getVehicleType()));
+                createCell(row, 6, checkNull(s.getModel()));
+                createCell(row, 7, checkNull(s.getFuelType()));
+                createCell(row, 8, checkNull(s.getDepartment()));
+                createCell(row, 9, s.getTotalLiters()); // Numeric
             }
             
-            // Summary (General)
-            rowIndex += 2;
-            Row sumRowHeader = sheet.createRow(rowIndex++);
-            createCell(sumRowHeader, 0, "Resumo:");
-            
-            Row sumRow1 = sheet.createRow(rowIndex++);
-            createCell(sumRow1, 0, "Total Litros:");
-            createCell(sumRow1, 1, data.getTotalLiters());
-            
-            Row sumRow2 = sheet.createRow(rowIndex++);
-            createCell(sumRow2, 0, "Total KM:");
-            createCell(sumRow2, 1, data.getTotalKm());
-            
-            Row sumRow3 = sheet.createRow(rowIndex++);
-            createCell(sumRow3, 0, "Média:");
-            createCell(sumRow3, 1, data.getAverageConsumption());
-
-            // Fleet Summary (Append to same sheet)
-            rowIndex += 2;
-            Row fleetTitleRow = sheet.createRow(rowIndex++);
-            createCell(fleetTitleRow, 0, "Resumo por Frota");
-            
-            Row fHeader = sheet.createRow(rowIndex++);
-            createCell(fHeader, 0, "Frota");
-            createCell(fHeader, 1, "Total Litros");
-            
-            for (java.util.Map.Entry<String, Double> entry : data.getFleetLiterSummary().entrySet()) {
-                Row r = sheet.createRow(rowIndex++);
-                createCell(r, 0, entry.getKey());
-                createCell(r, 1, entry.getValue());
+            // Auto size columns (optional, can be slow)
+            for(int i=0; i<headers.length; i++) {
+                sheet.autoSizeColumn(i);
             }
 
             try (FileOutputStream fos = new FileOutputStream(outputFile)) {
@@ -83,17 +109,28 @@ public class ExcelService {
         }
     }
 
+    private Row getOrCreateRow(Sheet sheet, int index) {
+        Row row = sheet.getRow(index);
+        return row != null ? row : sheet.createRow(index);
+    }
+
     private void createCell(Row row, int column, Object value) {
+        createCell(row, column, value, null);
+    }
+
+    private void createCell(Row row, int column, Object value, CellStyle style) {
         Cell cell = row.createCell(column);
         if (value instanceof Number) {
             cell.setCellValue(((Number) value).doubleValue());
         } else {
             cell.setCellValue(value.toString());
         }
+        if (style != null) {
+            cell.setCellStyle(style);
+        }
     }
     
-    // Naïve approach to find last row
-    private int getLastNonEmptyRow(Sheet sheet) {
-        return sheet.getLastRowNum();
+    private String checkNull(String s) {
+        return s == null ? "" : s;
     }
 }

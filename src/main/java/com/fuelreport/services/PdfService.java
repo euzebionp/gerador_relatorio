@@ -1,76 +1,121 @@
 package com.fuelreport.services;
 
 import com.fuelreport.models.ReportData;
+import com.fuelreport.models.PlateSummary;
 
+import com.itextpdf.kernel.colors.DeviceRgb;
+import com.itextpdf.kernel.geom.PageSize;
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfWriter;
 import com.itextpdf.layout.Document;
+import com.itextpdf.layout.element.Cell;
 import com.itextpdf.layout.element.Paragraph;
 import com.itextpdf.layout.element.Table;
-
+import com.itextpdf.layout.properties.TextAlignment;
 import com.itextpdf.layout.properties.UnitValue;
 
 import java.io.File;
 import java.io.IOException;
-
+import java.time.format.DateTimeFormatter;
 
 public class PdfService {
 
-
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM");
 
     public void exportToPdf(ReportData data, File outputFile) throws IOException {
         PdfWriter writer = new PdfWriter(outputFile);
         PdfDocument pdf = new PdfDocument(writer);
+        pdf.setDefaultPageSize(PageSize.A4.rotate());
         Document document = new Document(pdf);
+        document.setMargins(20, 20, 20, 20);
 
-        document.add(new Paragraph("Relatório de Abastecimento").setBold().setFontSize(18));
+        // --- HEADER ---
+        // Using a table for the header to control layout better
+        Table headerTable = new Table(UnitValue.createPercentArray(new float[]{1}));
+        headerTable.setWidth(UnitValue.createPercentValue(100));
+
+        // Line 1: PREFEITURA...
+        // Use a light green background if desired, or just bold. Image has a green bar.
+        DeviceRgb greenBar = new DeviceRgb(200, 255, 200); // Approximation
         
-        // Summary
-        document.add(new Paragraph("Resumo:"));
-        document.add(new Paragraph(String.format("Total Litros: %.2f", data.getTotalLiters())));
-        document.add(new Paragraph(String.format("Total KM: %.2f", data.getTotalKm())));
-        document.add(new Paragraph(String.format("Média: %.2f km/L", data.getAverageConsumption())));
-        document.add(new Paragraph("\n"));
+        Cell line1 = new Cell().add(new Paragraph("PREFEITURA MUNICIPAL DE NOVA PONTE - MG").setBold().setFontSize(12));
+        line1.setBackgroundColor(greenBar);
+        line1.setBorder(null);
+        headerTable.addCell(line1);
+        
+        // Line 2: SETOR DE TRANSPORTES
+        Cell line2 = new Cell().add(new Paragraph("SETOR DE TRANSPORTES").setBold().setFontSize(10));
+        line2.setBorder(null);
+        headerTable.addCell(line2);
 
-        // Table
-        Table table = new Table(UnitValue.createPercentArray(new float[]{2, 2, 3, 2, 2, 2}));
+        // Line 3: RELATÓRIO...
+        Cell line3 = new Cell().add(new Paragraph("RELATÓRIO DE CONSUMO DE COMBUSTÍVEL").setBold().setFontSize(10));
+        line3.setBorder(null);
+        headerTable.addCell(line3);
+        
+        // Line 4: PERÍODO and TOTAL
+        Table periodTable = new Table(UnitValue.createPercentArray(new float[]{1, 1}));
+        periodTable.setWidth(UnitValue.createPercentValue(100));
+        
+        String startStr = data.getStartDate() != null ? data.getStartDate().format(DATE_FMT) : "__/__";
+        String endStr = data.getEndDate() != null ? data.getEndDate().format(DATE_FMT) : "__/__";
+        String periodText = "PERÍODO : " + startStr + " à " + endStr;
+        String totalText = String.format("%.3f lts", data.getTotalLiters());
+        
+        Cell periodCell = new Cell().add(new Paragraph(periodText).setBold().setFontSize(10));
+        periodCell.setBorder(null);
+        periodCell.setBackgroundColor(new DeviceRgb(230, 230, 230)); // Light gray
+        
+        Cell totalCell = new Cell().add(new Paragraph(totalText).setBold().setFontSize(10).setTextAlignment(TextAlignment.RIGHT));
+        totalCell.setBorder(null);
+        totalCell.setBackgroundColor(new DeviceRgb(230, 230, 230));
+
+        periodTable.addCell(periodCell);
+        periodTable.addCell(totalCell);
+        
+        headerTable.addCell(new Cell().add(periodTable).setBorder(null));
+
+        document.add(headerTable);
+        // document.add(new Paragraph("\n")); // Space is handled by table spacing mostly
+
+        // --- MAIN TABLE ---
+        // Cols: ID, Tipo (Own), Placa, Frota, Marca, Tipo (Veh), Modelo, Combust, Secretaria, Volume
+        // Widths roughly based on image
+        float[] colWidths = {6, 8, 8, 5, 10, 10, 15, 10, 15, 8};
+        Table table = new Table(UnitValue.createPercentArray(colWidths));
         table.setWidth(UnitValue.createPercentValue(100));
+        table.setFontSize(8); 
 
-        // Header
-        table.addHeaderCell("Placa");
-        table.addHeaderCell("Frota");
-        table.addHeaderCell("Combustível");
-        table.addHeaderCell("Total Litros");
-        table.addHeaderCell("Total Km");
-        table.addHeaderCell("Média Km/L");
+        // Headers
+        String[] headers = {"ID", "Tipo", "Placa", "Frota", "Marca", "Tipo", "Modelo", "Combust", "Secretaria", "Volume"};
+        DeviceRgb headerBg = new DeviceRgb(200, 200, 200);
+        
+        for (String h : headers) {
+            table.addHeaderCell(new Cell().add(new Paragraph(h).setBold()).setBackgroundColor(headerBg));
+        }
 
         // Rows
-        for (com.fuelreport.models.PlateSummary s : data.getPlateSummaries()) {
-             table.addCell(s.getPlate());
-             table.addCell(s.getFleet());
-             table.addCell(s.getFuelType());
-             table.addCell(String.format("%.2f", s.getTotalLiters()));
-             table.addCell(String.format("%.2f", s.getTotalKm()));
-             table.addCell(String.format("%.2f", s.getAverageConsumption()));
+        for (PlateSummary s : data.getPlateSummaries()) {
+             table.addCell(checkNull(s.getId()));
+             table.addCell(checkNull(s.getOwnerType()));
+             table.addCell(checkNull(s.getPlate()));
+             table.addCell(checkNull(s.getFleet()));
+             table.addCell(checkNull(s.getBrand()));
+             table.addCell(checkNull(s.getVehicleType()));
+             table.addCell(checkNull(s.getModel()));
+             table.addCell(checkNull(s.getFuelType()));
+             table.addCell(checkNull(s.getDepartment()));
+             table.addCell(String.format("%.3f", s.getTotalLiters()));
         }
 
         document.add(table);
         
-        document.add(new Paragraph("\n"));
-        document.add(new Paragraph("Resumo por Frota").setBold().setFontSize(14));
+        // Remove old summary sections as they violate "Single Model" requirement or are redundant
         
-        Table fleetTable = new Table(UnitValue.createPercentArray(new float[]{1, 1}));
-        fleetTable.setWidth(UnitValue.createPercentValue(50));
-        fleetTable.addHeaderCell("Frota");
-        fleetTable.addHeaderCell("Total Litros");
-        
-        for (java.util.Map.Entry<String, Double> entry : data.getFleetLiterSummary().entrySet()) {
-            fleetTable.addCell(entry.getKey());
-            fleetTable.addCell(String.format("%.2f", entry.getValue()));
-        }
-        
-        document.add(fleetTable);
-
         document.close();
+    }
+    
+    private String checkNull(String s) {
+        return s == null ? "" : s;
     }
 }
